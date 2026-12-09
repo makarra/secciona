@@ -1,0 +1,21 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {"CUSEC": "0100101001"},
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-3.70, 40.41], [-3.69, 40.41], [-3.69, 40.42], [-3.70, 40.42], [-3.70, 40.41]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {"CUSEC": "0100101002"},
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-3.69, 40.41], [-3.68, 40.41], [-3.68, 40.42], [-3.69, 40.42], [-3.69, 40.41]]]
+      }
+    }
+  ]
+}

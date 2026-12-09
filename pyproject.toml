@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "secciona-ine"
-version = "0.1.0"
+version = "0.1.1"
 description = "Correspondencias por superficie entre ediciones del seccionado censal"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -14,6 +14,10 @@ dependencies = [
     "pyproj>=3.7,<4",
     "shapely>=2.1,<3",
 ]
+
+[project.urls]
+Repositorio = "https://github.com/makarra/secciona"
+Incidencias = "https://github.com/makarra/secciona/issues"
 
 [project.scripts]
 secciona = "secciona.cli:main"

@@ -34,13 +34,25 @@ class Capa:
 
 
 def cargar_geojson(
-    archivo: str | Path, *, campo: str = "CUSEC", reparar_invalidas: bool = False
+    archivo: str | Path,
+    *,
+    campo: str = "CUSEC",
+    reparar_invalidas: bool = False,
+    municipio: str | None = None,
 ) -> Capa:
     """Lee una colección de Polygon o MultiPolygon en longitud y latitud.
 
     Toma el código censal de diez dígitos de ``properties[campo]`` y proyecta
     las geometrías a EPSG:6933 para medir sus superficies en metros cuadrados.
+    Con ``municipio``, selecciona las filas SECCIONADO del CUMUN indicado.
     """
+    if municipio is not None and (
+        not isinstance(municipio, str) or not re.fullmatch(r"[0-9]{5}", municipio)
+    ):
+        raise ValueError(
+            f"El código de municipio debe ser un texto de cinco dígitos. Se recibió {municipio!r}."
+        )
+
     ruta = Path(archivo)
     try:
         documento = json.loads(ruta.read_text(encoding="utf-8-sig"))
@@ -57,7 +69,7 @@ def cargar_geojson(
         raise ValueError(f"{ruta}: se esperaba una colección GeoJSON FeatureCollection.")
     _validar_crs(documento, str(ruta))
     features = documento.get("features")
-    if not isinstance(features, list) or not features:
+    if not isinstance(features, list) or (not features and municipio is None):
         raise ValueError(f"{ruta}: la colección debe contener al menos una sección.")
 
     secciones: dict[str, BaseGeometry] = {}
@@ -66,6 +78,21 @@ def cargar_geojson(
         ubicacion = f"{ruta}, elemento {numero}"
         if not isinstance(feature, dict) or feature.get("type") != "Feature":
             raise ValueError(f"{ubicacion}: se esperaba un objeto Feature.")
+        if municipio is not None:
+            propiedades = feature.get("properties")
+            if not isinstance(propiedades, dict) or "CUMUN" not in propiedades:
+                raise ValueError(f"{ubicacion}: falta CUMUN para seleccionar el municipio.")
+            if propiedades["CUMUN"] != municipio:
+                continue
+            tipo = propiedades.get("TIPO")
+            if tipo == "DISTRITO":
+                continue
+            if tipo != "SECCIONADO":
+                raise ValueError(
+                    f"{ubicacion}: TIPO debe ser SECCIONADO o DISTRITO para {municipio}. "
+                    f"Se recibió {tipo!r}."
+                )
+
         identificador = _leer_identificador(feature, campo, ubicacion)
         contexto = f"{ubicacion}, sección {identificador!r}"
         if identificador in secciones:
@@ -75,6 +102,9 @@ def cargar_geojson(
         secciones[identificador] = geometria
         if reparada:
             reparadas.append(identificador)
+
+    if municipio is not None and not secciones:
+        raise ValueError(f"{ruta}: el municipio {municipio} no contiene secciones en esta capa.")
 
     return Capa(secciones, tuple(reparadas))
 

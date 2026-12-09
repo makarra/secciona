@@ -4,12 +4,19 @@ Secciona compara dos ediciones del seccionado censal español y calcula qué sup
 
 Un código `CUSEC` puede mantenerse mientras cambia el territorio que representa. Por ejemplo, al dividirse una sección, una de las partes conserva el código original. Secciona usa los polígonos para encontrar esa relación. [Instrucciones del Padrón municipal, apartado 14.2](https://www.boe.es/buscar/act.php?id=BOE-A-2020-4784#a14)
 
-## Instalación y ejemplo
+## Instalación
 
-Ejecuta estos dos comandos desde la raíz del proyecto con Python 3.10 o posterior.
+Con Python 3.10 o posterior, instala la [versión publicada](https://github.com/makarra/secciona/releases/latest).
 
 ```sh
-python -m pip install .
+python -m pip install https://github.com/makarra/secciona/releases/download/v0.1.1/secciona_ine-0.1.1-py3-none-any.whl
+```
+
+### Ejemplo mínimo
+
+Si has clonado o descargado el repositorio, ejecuta desde su raíz.
+
+```sh
 secciona ejemplos/origen.geojson ejemplos/destino.geojson --salida resultado
 ```
 
@@ -17,7 +24,7 @@ En este ejemplo ficticio, `0100101001` da lugar a `0100101001` y `0100101002`. E
 
 ## Comparar datos del INE
 
-Descarga las dos ediciones desde el [servicio de cartografía censal del INE](https://www.ine.es/dyngs/DAB/index.htm?cid=1389). Usa la misma serie, fecha de referencia comparable y ámbito geográfico en ambos archivos. En la API Features, filtra por `CUMUN` para un municipio y excluye las filas de distrito con `CSEC <> '000'`. Si descargas un Shapefile, expórtalo en QGIS como GeoJSON en WGS 84 (EPSG:4326).
+Descarga las dos ediciones desde el [servicio de cartografía censal del INE](https://www.ine.es/dyngs/DAB/index.htm?cid=1389). Usa la misma serie, fecha de referencia comparable y ámbito geográfico en ambos archivos. Si descargas un Shapefile, expórtalo en QGIS como GeoJSON en WGS 84 (EPSG:4326). Para comparar un municipio con el GeoJSON de la API Features, pasa su código `CUMUN` de cinco dígitos en `--municipio`. Secciona se queda con las filas `SECCIONADO` de ese municipio y omite sus distritos. Comprueba en cada descarga que has recogido todas las páginas si hay paginación.
 
 La entrada es una colección GeoJSON UTF-8 con coordenadas longitud/latitud WGS 84, geometrías `Polygon` o `MultiPolygon` y códigos `CUSEC` únicos de diez dígitos como texto. Si el campo tiene otro nombre, indica `--campo`. Al importar el CSV en una hoja de cálculo, configura `origen` y `destino` como columnas de texto para conservar los ceros iniciales.
 
@@ -31,7 +38,13 @@ El cálculo es local. Por defecto, una geometría inválida detiene la comparaci
 
 ### Caso comprobado en Sevilla
 
-Al comparar 2024 y 2025, el programa encontró que de la sección `4109109001` salieron dos. La que conservó el código ocupa el 53,05 % de la superficie de 2024. La nueva sección `4109109072` ocupa el 46,95 %. Las dos descargas incluyen municipios limítrofes y distritos. Quédate con `CUMUN = '41091'` y `TIPO = 'SECCIONADO'` para reproducir la comparación. Seccionado cedido por el Instituto Nacional de Estadística. [Descarga 2024](https://www.ine.es/geoserver/ogc/features/v1/collections/WMS_INE_SECCIONES_G01%3ASecciones_2024/items?f=application%2Fgeo%2Bjson&limit=2500&bbox=-6.12%2C37.22%2C-5.75%2C37.58) · [Descarga 2025](https://www.ine.es/geoserver/ogc/features/v1/collections/WMS_INE_SECCIONES_G01%3ASecciones_2025/items?f=application%2Fgeo%2Bjson&limit=2500&bbox=-6.12%2C37.22%2C-5.75%2C37.58)
+Guarda las dos descargas como `sevilla-2024.geojson` y `sevilla-2025.geojson`. El filtro municipal separa Sevilla de los municipios limítrofes y excluye los distritos de ambas capas. Seccionado cedido por el Instituto Nacional de Estadística. [Descarga 2024](https://www.ine.es/geoserver/ogc/features/v1/collections/WMS_INE_SECCIONES_G01%3ASecciones_2024/items?f=application%2Fgeo%2Bjson&limit=2500&bbox=-6.12%2C37.22%2C-5.75%2C37.58) · [Descarga 2025](https://www.ine.es/geoserver/ogc/features/v1/collections/WMS_INE_SECCIONES_G01%3ASecciones_2025/items?f=application%2Fgeo%2Bjson&limit=2500&bbox=-6.12%2C37.22%2C-5.75%2C37.58)
+
+```sh
+secciona sevilla-2024.geojson sevilla-2025.geojson --municipio 41091 --salida resultado-sevilla
+```
+
+La comparación encuentra 521 secciones en 2024 y 522 en 2025. La sección de 2025 que conserva el código `4109109001` ocupa el 53,05 % de su superficie de 2024. La nueva sección `4109109072` ocupa el 46,95 %.
 
 ## Interpretar los resultados
 
@@ -60,10 +73,6 @@ for fila in comparar(anterior, actual).correspondencias:
 
 ## Contribuir
 
-Un buen caso de prueba incluye dos geometrías sintéticas, los códigos involucrados y la relación esperada. Para documentar un cambio real, añade los enlaces y años de las capas que permiten reproducirlo.
-
-```sh
-python -m unittest discover -s tests -v
-```
+Si has comparado cartografía censal de otro municipio, comparte el caso y lo que esperabas obtener. La [guía de contribución](CONTRIBUTING.md) explica cómo reproducir un problema y ejecutar las pruebas.
 
 El código se distribuye bajo la licencia [MIT](LICENSE).

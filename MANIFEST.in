@@ -1,1 +1,2 @@
 include ejemplos/*.geojson
+include CONTRIBUTING.md

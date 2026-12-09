@@ -53,20 +53,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("destino", type=Path, help="GeoJSON de la edición de destino")
     parser.add_argument("--salida", type=Path, default=Path("resultado"), help="carpeta nueva para los informes (resultado)")
     parser.add_argument("--campo", default="CUSEC", help="nombre del campo con el código de diez dígitos (CUSEC)")
+    parser.add_argument("--municipio", help="código CUMUN de cinco dígitos para filtrar GeoJSON del INE")
     parser.add_argument("--solape-minimo", type=float, default=SOLAPE_MINIMO, help="porcentaje mínimo de al menos una sección (5)")
     parser.add_argument("--area-minima", type=float, default=AREA_MINIMA, help="superficie mínima de la intersección en m² (1)")
     parser.add_argument("--reparar-invalidas", action="store_true", help="intenta reparar geometrías y registra los códigos")
     args = parser.parse_args(argv)
 
     try:
-        origen = cargar_geojson(args.origen, campo=args.campo, reparar_invalidas=args.reparar_invalidas)
-        destino = cargar_geojson(args.destino, campo=args.campo, reparar_invalidas=args.reparar_invalidas)
+        origen = cargar_geojson(
+            args.origen, campo=args.campo, municipio=args.municipio, reparar_invalidas=args.reparar_invalidas
+        )
+        destino = cargar_geojson(
+            args.destino, campo=args.campo, municipio=args.municipio, reparar_invalidas=args.reparar_invalidas
+        )
         resultado = comparar(
             origen, destino, solape_minimo=args.solape_minimo, area_minima=args.area_minima
         )
         _guardar(args.salida, resultado, {
             "crs_area": CRS_AREA,
             "campo": args.campo,
+            "municipio": args.municipio,
             "solape_minimo_pct": args.solape_minimo,
             "area_minima_m2": args.area_minima,
             "similitud_minima_pct": SIMILITUD_MINIMA,

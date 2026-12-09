@@ -30,13 +30,13 @@ class TestSecciona(unittest.TestCase):
         self.addCleanup(temporal.cleanup)
         self.directorio = Path(temporal.name)
 
-    def cargar(self, nombre, *features, crs=None):
+    def cargar(self, nombre, *features, crs=None, municipio=None):
         documento = {"type": "FeatureCollection", "features": features}
         if crs is not None:
             documento["crs"] = {"type": "name", "properties": {"name": crs}}
         ruta = self.directorio / f"{nombre}.geojson"
         ruta.write_text(json.dumps(documento), encoding="utf-8")
-        return cargar_geojson(ruta)
+        return cargar_geojson(ruta, municipio=municipio)
 
     def test_detecta_division_aunque_una_parte_conserve_el_codigo(self):
         origen = self.cargar("origen", rectangulo(PRIMERA, -6.00, -5.98))
@@ -122,6 +122,34 @@ class TestSecciona(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "incompatible"):
             self.cargar("proyectado", rectangulo(PRIMERA, -6.00, -5.99), crs="EPSG:25830")
 
+    def test_selecciona_el_municipio_antes_de_validar_los_poligonos(self):
+        codigo = "0801901001"
+        seccion = rectangulo(codigo, 2.10, 2.11)
+        seccion["properties"].update(CUMUN="08019", TIPO="SECCIONADO")
+        distrito = {"type": "Feature", "properties": {"CUMUN": "08019", "TIPO": "DISTRITO"}}
+        vecino = {"type": "Feature", "properties": {"CUMUN": "08904"}}
+
+        capa = self.cargar("mixta", distrito, seccion, vecino, municipio="08019")
+
+        self.assertEqual(list(capa.secciones), [codigo])
+
+    def test_informa_cuando_no_quedan_secciones_del_municipio(self):
+        distrito = {"type": "Feature", "properties": {"CUMUN": "41091", "TIPO": "DISTRITO"}}
+        with self.assertRaisesRegex(ValueError, "41091 no contiene secciones"):
+            self.cargar("solo_distritos", distrito, municipio="41091")
+
+    def test_rechaza_codigos_municipales_invalidos(self):
+        for codigo in ("4109", "410910", "٤١٠٩١", "41091 ", 41091):
+            with self.subTest(codigo=codigo):
+                with self.assertRaisesRegex(ValueError, "texto de cinco dígitos"):
+                    self.cargar("municipio_invalido", municipio=codigo)
+
+    def test_informa_de_tipo_invalido_en_el_municipio_seleccionado(self):
+        for tipo in ({}, {"TIPO": "PROVINCIA"}):
+            with self.subTest(tipo=tipo):
+                feature = {"type": "Feature", "properties": {"CUMUN": "41091", **tipo}}
+                with self.assertRaisesRegex(ValueError, "TIPO debe ser SECCIONADO o DISTRITO"):
+                    self.cargar("tipo_invalido", feature, municipio="41091")
 
     def test_cli_escribe_informes_con_consola_windows(self):
         ejemplos = Path(__file__).resolve().parents[1] / "ejemplos"

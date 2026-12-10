@@ -69,7 +69,10 @@ def cargar_geojson(
         raise ValueError(f"{ruta}: se esperaba una colección GeoJSON FeatureCollection.")
     _validar_crs(documento, str(ruta))
     features = documento.get("features")
-    if not isinstance(features, list) or (not features and municipio is None):
+    if not isinstance(features, list):
+        raise ValueError(f"{ruta}: se esperaba una lista en features.")
+    _validar_descarga_completa(documento, len(features), ruta)
+    if not features and municipio is None:
         raise ValueError(f"{ruta}: la colección debe contener al menos una sección.")
 
     secciones: dict[str, BaseGeometry] = {}
@@ -107,6 +110,29 @@ def cargar_geojson(
         raise ValueError(f"{ruta}: el municipio {municipio} no contiene secciones en esta capa.")
 
     return Capa(secciones, tuple(reparadas))
+
+
+def _validar_descarga_completa(documento: dict[str, Any], cantidad: int, ruta: Path) -> None:
+    enlaces = documento.get("links")
+    hay_otra_pagina = isinstance(enlaces, list) and any(
+        isinstance(enlace, dict)
+        and enlace.get("rel") in ("next", "prev")
+        and isinstance(enlace.get("href"), str)
+        and enlace["href"].strip()
+        for enlace in enlaces
+    )
+    coincidencias = documento.get("numberMatched")
+    devueltas = documento.get("numberReturned", cantidad)
+    faltan_objetos = (
+        type(coincidencias) is int
+        and type(devueltas) is int
+        and devueltas == cantidad < coincidencias
+    )
+    if hay_otra_pagina or faltan_objetos:
+        raise ValueError(
+            f"{ruta}: la descarga contiene solo una página de la capa. "
+            "Reúne todas las páginas en un único GeoJSON o descarga la capa completa."
+        )
 
 
 def _leer_identificador(feature: dict[str, Any], campo: str, ubicacion: str) -> str:

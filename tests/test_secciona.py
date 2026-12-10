@@ -30,8 +30,8 @@ class TestSecciona(unittest.TestCase):
         self.addCleanup(temporal.cleanup)
         self.directorio = Path(temporal.name)
 
-    def cargar(self, nombre, *features, crs=None, municipio=None):
-        documento = {"type": "FeatureCollection", "features": features}
+    def cargar(self, nombre, *features, crs=None, municipio=None, **metadatos):
+        documento = {"type": "FeatureCollection", "features": features, **metadatos}
         if crs is not None:
             documento["crs"] = {"type": "name", "properties": {"name": crs}}
         ruta = self.directorio / f"{nombre}.geojson"
@@ -150,6 +150,37 @@ class TestSecciona(unittest.TestCase):
                 feature = {"type": "Feature", "properties": {"CUMUN": "41091", **tipo}}
                 with self.assertRaisesRegex(ValueError, "TIPO debe ser SECCIONADO o DISTRITO"):
                     self.cargar("tipo_invalido", feature, municipio="41091")
+
+    def test_rechaza_descarga_con_enlace_a_otra_pagina(self):
+        for relacion in ("next", "prev"):
+            with self.subTest(relacion=relacion):
+                enlaces = [{"rel": relacion, "href": "?startIndex=5"}]
+                with self.assertRaisesRegex(ValueError, "Reúne todas las páginas"):
+                    self.cargar("pagina_enlazada", rectangulo(PRIMERA, -6.00, -5.99), links=enlaces)
+
+    def test_rechaza_descarga_con_menos_objetos_que_las_coincidencias(self):
+        for metadatos in (
+            {"numberMatched": 999, "numberReturned": 1},
+            {"numberMatched": 999},
+        ):
+            with self.subTest(metadatos=metadatos):
+                with self.assertRaisesRegex(ValueError, "solo una página"):
+                    self.cargar("coincidencias", rectangulo(PRIMERA, -6.00, -5.99), **metadatos)
+
+    def test_acepta_geojson_completo_o_sin_metadatos_inequivocos(self):
+        for metadatos in (
+            {},
+            {"numberMatched": 1, "numberReturned": 1},
+            {"numberMatched": "unknown", "numberReturned": 1},
+            {"numberMatched": "999", "numberReturned": 1},
+            {"numberMatched": 999.0, "numberReturned": 1},
+            {"numberMatched": 999, "numberReturned": True},
+            {"numberMatched": 999, "numberReturned": 5},
+            {"links": [None, {"rel": "next"}, {"rel": "self", "href": "."}]},
+        ):
+            with self.subTest(metadatos=metadatos):
+                capa = self.cargar("completa", rectangulo(PRIMERA, -6.00, -5.99), **metadatos)
+                self.assertEqual(list(capa.secciones), [PRIMERA])
 
     def test_cli_escribe_informes_con_consola_windows(self):
         ejemplos = Path(__file__).resolve().parents[1] / "ejemplos"
